@@ -27,6 +27,15 @@
 
         mcp = import ./mcp.nix { inherit pkgs lib; };
 
+        # The CI recipes run the already-built optimizer from result/bin.
+        exampleTools = [
+          pkgs.just
+          pkgs.nodejs
+          pkgs.python3
+          pkgs.wasm-tools
+          pkgs.binaryen
+        ];
+
         # Typst with lilaq vendored in, so the evaluation figure builds without network access.
         typstEnv = pkgs.typst.wrapper {
           packages = ps: [ ps.lilaq_0_6_0 ];
@@ -95,24 +104,18 @@
             cp ./figure.png $out/
           '';
         };
+        devShells.ci = pkgs.mkShell {
+          packages = exampleTools;
+        };
         devShells.default = pkgs.mkShell {
           name = "wasm-opt-cert";
-          packages = [
+          packages = exampleTools ++ [
             rocq-core
             rocqPackages.dpdgraph
             # provides the `pet` binary rocq-mcp's interactive tools need.
             rocqPackages.coq-lsp
             wasmcert-master
-            pkgs.just
-            pkgs.wasm-tools
-            # wasm-opt --coalesce-locals, the reference the wat_diff.py
-            # report measures our pass against.
-            pkgs.binaryen
             pkgs.dune_3
-            # `just foo` / `just sha` run the optimized binaries under node,
-            # and `just sha_check` drives examples/compare_output.py.
-            pkgs.nodejs
-            pkgs.python3
             pkgs.python3Packages.click
             pkgs.python3Packages.tqdm
             pkgs.typst
