@@ -33,7 +33,17 @@
           fonts = [ "${pkgs.lmodern}/share/fonts" ];
         };
 
-        wasmcert-master = coqPackages.wasmcert.overrideAttrs (old: {
+        parseque = coqPackages.parseque.overrideAttrs (_: {
+          version = "0.3.2";
+          src = pkgs.fetchFromGitHub {
+            owner = "rocq-community";
+            repo = "parseque";
+            rev = "v0.3.2";
+            sha256 = "0x3f1nkhyi1hq1w922256dzgysprdnmh7sl1y25w33jvbpg6599g";
+          };
+        });
+
+        wasmcert-master = (coqPackages.wasmcert.override { inherit parseque; }).overrideAttrs (old: {
           version = "master";
           src = pkgs.fetchFromGitHub {
             owner = "wasmcert";
@@ -51,7 +61,7 @@
           propagatedBuildInputs = [
             wasmcert-master
             coqPackages.ExtLib
-            coqPackages.parseque
+            parseque
             coqPackages.mathcomp
             coqPackages.compcert
           ];

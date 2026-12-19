@@ -16,7 +16,7 @@ A setup with nix is recommended:
 ```sh
 nix develop
 just foo        # coalesce foo.wasm, then run foo_opt.wasm under node
-just sha        # same for sha.wasm (~175KB; the parser takes ~20s)
+just sha        # same for sha.wasm (~175KB)
 just sha_check  # sha.wasm + compare_output.py
 ```
 
@@ -89,10 +89,6 @@ These models were generally not good enough, so Claude Opus 5 was mainly used.
 Debian Linux, Node 24.19, wasm-opt (binaryen) 132.
 
 ![Run time of each benchmark's main, unoptimized against wasm-opt -O2, wasm-opt --coalesce-locals, and this pass](./evaluation/figure.png)
-
-
-### TODO
-Running the extracted optimizer is very slow. Partly due to WasmCert's unoptimized parser, partly due to other reasons. Need to investigate.
 
 
 ### References
