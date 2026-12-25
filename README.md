@@ -114,24 +114,10 @@ WasmCert `5e6df8d`). All 13 outputs matched
 | vs_easy | 0.9967 | 0.0775 | 1.1318 |
 | vs_hard | 0.9850 | 0.0776 | 1.1224 |
 
-The CLI raises the stack limit and scales the minor heap up to 16 Mi words
+The CLI scales the minor heap up to 16 Mi words
 (128 MiB on this machine) to reduce stack scans during parsing. An explicit
 `OCAMLRUNPARAM=s=...` overrides this tradeoff. To reproduce with the dependencies
-pinned in `flake.nix`, run from the project root in Bash:
-
-```bash
-set -e
-dune build src/main_timed.exe
-unset OCAMLRUNPARAM CAMLRUNPARAM
-for c in color sha_fast ack_3_9 binom demo1 demo2 even_10000 list_sum \
-         sm_gauss_N sm_gauss_PrimInt sm_gauss_nat vs_easy vs_hard
-do
-  f=CertiRocq.Benchmarks.wasm.tests.$c.wasm
-  echo "$c"
-  time _build/default/src/main_timed.exe "evaluation/before/$f" _build/out.wasm
-  cmp _build/out.wasm "evaluation/after/$f"
-done
-```
+pinned in `flake.nix`, run [`bash evaluation/time_optimizer.sh`](evaluation/time_optimizer.sh).
 
 
 ### References
