@@ -24,7 +24,7 @@
 *)
 
 From Wasm Require Import datatypes datatypes_properties opsem.
-From Stdlib Require Import List Lia NArith FMapFacts Permutation.
+From Stdlib Require Import List Lia NArith FMapFacts FSetPositive Permutation.
 From Wasmopt Require Import coalesce_locals coalesce_locals_correct toplevel_spec.
 
 Import Bool BinNat ListNotations.
@@ -34,20 +34,23 @@ Import Bool BinNat ListNotations.
 Module MF := FMapFacts.Facts M.
 
 Lemma slot_used_spec : forall s active,
-  M.mem s (active_slots active) = true <-> In s (List.map fst active).
+  slot_used s (active_slots active) = true <-> In s (List.map fst active).
 Proof.
-  intros s active. rewrite <- MF.mem_in_iff.
+  intros s active. change (PositiveSet.In (N.succ_pos s) (active_slots active)
+                            <-> In s (List.map fst active)).
   induction active as [|[k e] rest IH]; cbn [active_slots List.map In fst].
-  - apply MF.empty_in_iff.
-  - rewrite MF.add_in_iff, IH. reflexivity.
+  - split; [apply PositiveSet.empty_1 | contradiction].
+  - rewrite PositiveSet.add_spec, IH. enough (N.succ_pos k = N.succ_pos s -> k = s)
+      by (split; intros [E|E]; auto; subst; auto).
+    intro E. apply (f_equal Pos.pred_N) in E. now rewrite !N.pos_pred_succ in E.
 Qed.
 
 Lemma slot_unused_spec : forall s active,
-  M.mem s (active_slots active) = false <-> ~ In s (List.map fst active).
+  slot_used s (active_slots active) = false <-> ~ In s (List.map fst active).
 Proof.
   intros s active. split.
   - intros H Hin. apply slot_used_spec in Hin. rewrite H in Hin. discriminate.
-  - intros H. destruct (M.mem s (active_slots active)) eqn:E; [| reflexivity].
+  - intros H. destruct (slot_used s (active_slots active)) eqn:E; [| reflexivity].
     exfalso. apply H. apply slot_used_spec. exact E.
 Qed.
 
@@ -65,7 +68,7 @@ Lemma find_free_slot_aux_free : forall tys t active fb rem slot skipped,
   length active < rem + length skipped ->
   exists k, slot <= k < slot + rem
          /\ find_free_slot_aux tys t (active_slots active) fb rem (N.of_nat slot) = N.of_nat k
-         /\ M.mem (N.of_nat k) (active_slots active) = false.
+         /\ slot_used (N.of_nat k) (active_slots active) = false.
 Proof.
   intros tys t active fb rem.
   induction rem as [|r IH]; intros slot skipped Hty Hnd Hsub Hbelow Hcard.
@@ -74,7 +77,7 @@ Proof.
       by (apply NoDup_incl_length; [exact Hnd | exact Hsub]).
     rewrite length_map in Hle. simpl in Hcard. lia.
   - cbn [find_free_slot_aux].
-    destruct (M.mem (N.of_nat slot) (active_slots active)) eqn:Hused.
+    destruct (slot_used (N.of_nat slot) (active_slots active)) eqn:Hused.
     + cbn [orb]. rewrite <- Nat2N.inj_succ.
       destruct (IH (S slot) (N.of_nat slot :: skipped))
         as [k [Hk [Heq Hfree]]].
@@ -118,7 +121,7 @@ Lemma find_free_slot_free : forall tys pc n idx active t,
   tys_uniform tys pc n t ->
   length active < N.to_nat n - N.to_nat pc ->
   let s := find_free_slot tys pc n idx active in
-  (pc <= s)%N /\ (s < n)%N /\ M.mem s (active_slots active) = false.
+  (pc <= s)%N /\ (s < n)%N /\ slot_used s (active_slots active) = false.
 Proof.
   intros tys pc n idx active t Ht Huni Hcard. cbn zeta.
   unfold find_free_slot. rewrite Ht.

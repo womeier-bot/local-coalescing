@@ -1,5 +1,5 @@
 From Wasm Require Import datatypes datatypes_properties opsem.
-From Stdlib Require Import FMapAVL OrderedTypeEx List.
+From Stdlib Require Import FMapAVL FSetPositive OrderedTypeEx List.
 
 Import Bool ssreflect BinNat ListNotations.
 
@@ -390,12 +390,16 @@ Fixpoint sort_by_def (intervals : list (localidx * nat * nat)) :
   end.
 
 (* Index the live slots once per search, rather than scanning the active
-   list again for each rejected candidate. *)
-Fixpoint active_slots (active : list (N * nat)) : M.t unit :=
+   list again for each rejected candidate. A bit trie avoids rebalancing
+   and whole-key comparisons. Shift by one since zero is a valid slot. *)
+Fixpoint active_slots (active : list (N * nat)) : PositiveSet.t :=
   match active with
-  | [] => M.empty unit
-  | (s, _) :: rest => M.add s tt (active_slots rest)
+  | [] => PositiveSet.empty
+  | (s, _) :: rest => PositiveSet.add (N.succ_pos s) (active_slots rest)
   end.
+
+Definition slot_used (s : N) (used : PositiveSet.t) :=
+  PositiveSet.mem (N.succ_pos s) used.
 
 (* The declared value type of slot i.  Slots [0, param_count) are the
    parameters and [param_count, n) the declared locals, so the vector is
@@ -424,12 +428,12 @@ Definition slot_type_ok (tys : list value_type) (t : value_type) (slot : N) :
    exhausted search degrades to "do not coalesce this local" rather than to a
    wrong or out-of-range slot. *)
 Fixpoint find_free_slot_aux (tys : list value_type) (t : value_type)
-  (used : M.t unit) (fallback : N)
+  (used : PositiveSet.t) (fallback : N)
   (remaining : nat) (slot : N) : N :=
   match remaining with
   | O   => fallback
   | S r =>
-    if M.mem slot used || negb (slot_type_ok tys t slot) then
+    if slot_used slot used || negb (slot_type_ok tys t slot) then
       find_free_slot_aux tys t used fallback r (N.succ slot)
     else slot
   end.
