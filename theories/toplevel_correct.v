@@ -422,9 +422,29 @@ Ltac sim_storeop R Lwf Lkf :=
    so the replay needs the store relation.  These are
    coalesce_locals_correct.v's transports with that one side condition
    routed through funcinst_rel. *)
-Lemma reduce_call_indirect_success_wf :
+Definition preserves_func_types (s t : store_record) : Prop :=
+  forall a fi, lookup_N (s_funcs s) a = Some fi ->
+    exists fi', lookup_N (s_funcs t) a = Some fi' /\ cl_type fi' = cl_type fi.
+
+Lemma store_rel_types : forall s t,
+  store_rel s t -> preserves_func_types s t.
+Proof.
+  intros s t Hst a fi Hlk.
+  destruct (store_rel_lookup _ _ _ _ Hst Hlk) as [fi' [Hlook Hfi]].
+  exists fi'. split; [exact Hlook | exact (funcinst_rel_type _ _ Hfi)].
+Qed.
+
+Lemma store_rel_types_bwd : forall s t,
+  store_rel s t -> preserves_func_types t s.
+Proof.
+  intros s t Hst a fi Hlk.
+  destruct (store_rel_lookup_bwd _ _ _ _ Hst Hlk) as [fi' [Hlook Hfi]].
+  exists fi'. split; [exact Hlook | symmetry; exact (funcinst_rel_type _ _ Hfi)].
+Qed.
+
+Lemma reduce_call_indirect_success_types :
   forall hs s fs f v x y a f_src,
-    store_rel s (with_funcs s fs) ->
+    preserves_func_types s (with_funcs s fs) ->
     reduce hs s f [v_to_e v; AI_basic (BI_call_indirect x y)] hs s f [AI_invoke a] ->
     f_inst f_src = f_inst f ->
     reduce hs (with_funcs s fs) f_src
@@ -439,11 +459,11 @@ Proof.
   induction Hred; intros Hst f_src Hinst; try (inversion He); try (discriminate He').
   - apply r_simple. rewrite He in H. exact H.
   - subst x0 y0.
-    destruct (store_rel_lookup _ _ _ _ Hst H0) as [cl_o [Hlk Hfi]].
+    destruct (Hst _ _ H0) as [cl_o [Hlk Htype]].
     eapply r_call_indirect_success;
       [ rewrite <- Hinst in H; exact H
       | exact Hlk
-      | rewrite <- Hinst in H1; rewrite (funcinst_rel_type _ _ Hfi); exact H1 ].
+      | rewrite <- Hinst in H1; rewrite Htype; exact H1 ].
   - assert (Hin : In (AI_invoke a0) [v_to_e v; AI_basic (BI_call_indirect x y)]).
     { rewrite <- He. apply in_or_app. right. left. reflexivity. }
     simpl in Hin.
@@ -460,6 +480,19 @@ Proof.
       { intro Hc. cbv in Hc. discriminate Hc. } }
     destruct Hfill as [Hes Hes'].
     subst. eapply IHHred; [reflexivity | reflexivity | exact Hst | exact Hinst].
+Qed.
+
+Lemma reduce_call_indirect_success_wf :
+  forall hs s fs f v x y a f_src,
+    store_rel s (with_funcs s fs) ->
+    reduce hs s f [v_to_e v; AI_basic (BI_call_indirect x y)] hs s f [AI_invoke a] ->
+    f_inst f_src = f_inst f ->
+    reduce hs (with_funcs s fs) f_src
+             [v_to_e v; AI_basic (BI_call_indirect x y)]
+           hs (with_funcs s fs) f_src [AI_invoke a].
+Proof.
+  intros. eapply reduce_call_indirect_success_types;
+    [ apply store_rel_types; assumption | eassumption | assumption ].
 Qed.
 
 Lemma reduce_call_indirect_failure_wf :
@@ -1492,35 +1525,8 @@ Lemma reduce_call_indirect_success_bwd :
              [v_to_e v; AI_basic (BI_call_indirect x y)]
            hs (with_funcs s_opt fs) f [AI_invoke a].
 Proof.
-  intros hs s_opt fs f_o v x y a f Hst Hred.
-  revert f.
-  remember [v_to_e v; AI_basic (BI_call_indirect x y)] as e eqn:He.
-  remember [AI_invoke a] as e' eqn:He'.
-  revert Hst.
-  induction Hred; intros Hst f_src Hinst; try (inversion He); try (discriminate He').
-  - apply r_simple. rewrite He in H. exact H.
-  - subst x0 y0.
-    destruct (store_rel_lookup_bwd _ _ _ _ Hst H0) as [cl_s [Hlk Hfi]].
-    eapply r_call_indirect_success;
-      [ rewrite Hinst; exact H
-      | exact Hlk
-      | rewrite Hinst; rewrite <- (funcinst_rel_type _ _ Hfi); exact H1 ].
-  - assert (Hin : In (AI_invoke a0) [v_to_e v; AI_basic (BI_call_indirect x y)]).
-    { rewrite <- He. apply in_or_app. right. left. reflexivity. }
-    simpl in Hin.
-    destruct Hin as [Hv | Hinv].
-    + destruct v as [n1 | vv | r1]; simpl in Hv; try discriminate Hv;
-      destruct r1 as [t | fa | ea]; simpl in Hv; discriminate Hv.
-    + destruct Hinv as [Hv2 | Habs]; [discriminate Hv2 | exfalso; exact Habs].
-  - rewrite He in H. rewrite He' in H0.
-    assert (Hfill : es = [v_to_e v; AI_basic (BI_call_indirect x y)]
-                    /\ es' = [AI_invoke a]).
-    { eapply lfill_singleton_invert; [exact H | exact H0 | | ].
-      { intro Hm. destruct v as [vn | vv | r]; compute in Hm; try discriminate Hm.
-        destruct r as [t | fa | ea]; compute in Hm; discriminate Hm. }
-      { intro Hc. cbv in Hc. discriminate Hc. } }
-    destruct Hfill as [Hes Hes'].
-    subst. eapply IHHred; [reflexivity | reflexivity | exact Hst | exact Hinst].
+  intros. eapply reduce_call_indirect_success_types;
+    [ apply store_rel_types_bwd; assumption | eassumption | assumption ].
 Qed.
 
 Lemma reduce_call_indirect_failure_bwd :
