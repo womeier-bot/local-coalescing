@@ -100,19 +100,19 @@ WasmCert `5e6df8d`). All 13 outputs matched
 
 | Input | Parsing | Coalescing | Total wall time |
 |---|---:|---:|---:|
-| color | 6.6788 | 1.3927 | 8.4660 |
-| sha_fast | 2.2954 | 0.5826 | 2.9868 |
-| ack_3_9 | 0.0060 | 0.0001 | 0.0093 |
-| binom | 1.1884 | 0.0763 | 1.3161 |
-| demo1 | 0.1519 | 0.0071 | 0.1731 |
-| demo2 | 0.0206 | 0.0006 | 0.0259 |
-| even_10000 | 0.1071 | 0.2111 | 0.3366 |
-| list_sum | 0.0250 | 0.0007 | 0.0303 |
-| sm_gauss_N | 0.0489 | 0.0039 | 0.0599 |
-| sm_gauss_PrimInt | 0.0363 | 0.0023 | 0.0443 |
-| sm_gauss_nat | 0.2360 | 0.0128 | 0.2645 |
-| vs_easy | 0.9967 | 0.0775 | 1.1318 |
-| vs_hard | 0.9850 | 0.0776 | 1.1224 |
+| color | 6.7 | 1.4 | 8.5 |
+| sha_fast | 2.3 | 0.6 | 3.0 |
+| ack_3_9 | <0.1 | <0.1 | <0.1 |
+| binom | 1.2 | <0.1 | 1.3 |
+| demo1 | 0.2 | <0.1 | 0.2 |
+| demo2 | <0.1 | <0.1 | <0.1 |
+| even_10000 | 0.1 | 0.2 | 0.3 |
+| list_sum | <0.1 | <0.1 | <0.1 |
+| sm_gauss_N | <0.1 | <0.1 | <0.1 |
+| sm_gauss_PrimInt | <0.1 | <0.1 | <0.1 |
+| sm_gauss_nat | 0.2 | <0.1 | 0.3 |
+| vs_easy | 1.0 | <0.1 | 1.1 |
+| vs_hard | 1.0 | <0.1 | 1.1 |
 
 The CLI scales the minor heap up to 16 Mi words
 (128 MiB on this machine) to reduce stack scans during parsing. An explicit
