@@ -92,27 +92,27 @@ Debian Linux, Node 24.19, wasm-opt (binaryen) 132.
 
 #### Time to optimize a module
 
-These are wall seconds for the optimizer CLI, including startup, file I/O,
-parsing, coalescing and printing. Each input ran in a fresh process, sequentially,
+Times are in seconds. Total wall time includes parsing and coalescing as well
+as startup, file I/O, conversion and printing. Each input ran in a fresh process, sequentially,
 on Linux (Intel Xeon 2.80 GHz, OCaml 4.14.2, Rocq 9.1.1, Parseque 0.3.2,
-WasmCert `5e6df8d`). The two slowest inputs ran again. All 15 outputs matched
+WasmCert `5e6df8d`). All 13 outputs matched
 `evaluation/after` byte for byte.
 
-| Input | Seconds | Repeat |
-|---|---:|---:|
-| color | 8.245 | 7.944 |
-| sha_fast | 2.936 | 2.861 |
-| ack_3_9 | 0.011 | |
-| binom | 1.318 | |
-| demo1 | 0.182 | |
-| demo2 | 0.028 | |
-| even_10000 | 0.351 | |
-| list_sum | 0.032 | |
-| sm_gauss_N | 0.061 | |
-| sm_gauss_PrimInt | 0.045 | |
-| sm_gauss_nat | 0.237 | |
-| vs_easy | 1.086 | |
-| vs_hard | 1.115 | |
+| Input | Parsing | Coalescing | Total wall time |
+|---|---:|---:|---:|
+| color | 6.6788 | 1.3927 | 8.4660 |
+| sha_fast | 2.2954 | 0.5826 | 2.9868 |
+| ack_3_9 | 0.0060 | 0.0001 | 0.0093 |
+| binom | 1.1884 | 0.0763 | 1.3161 |
+| demo1 | 0.1519 | 0.0071 | 0.1731 |
+| demo2 | 0.0206 | 0.0006 | 0.0259 |
+| even_10000 | 0.1071 | 0.2111 | 0.3366 |
+| list_sum | 0.0250 | 0.0007 | 0.0303 |
+| sm_gauss_N | 0.0489 | 0.0039 | 0.0599 |
+| sm_gauss_PrimInt | 0.0363 | 0.0023 | 0.0443 |
+| sm_gauss_nat | 0.2360 | 0.0128 | 0.2645 |
+| vs_easy | 0.9967 | 0.0775 | 1.1318 |
+| vs_hard | 0.9850 | 0.0776 | 1.1224 |
 
 The CLI raises the stack limit and scales the minor heap up to 16 Mi words
 (128 MiB on this machine) to reduce stack scans during parsing. An explicit
@@ -121,14 +121,14 @@ pinned in `flake.nix`, run from the project root in Bash:
 
 ```bash
 set -e
-dune build src/main.exe
+dune build src/main_timed.exe
 unset OCAMLRUNPARAM CAMLRUNPARAM
 for c in color sha_fast ack_3_9 binom demo1 demo2 even_10000 list_sum \
-         sm_gauss_N sm_gauss_PrimInt sm_gauss_nat vs_easy vs_hard color sha_fast
+         sm_gauss_N sm_gauss_PrimInt sm_gauss_nat vs_easy vs_hard
 do
   f=CertiRocq.Benchmarks.wasm.tests.$c.wasm
   echo "$c"
-  time _build/default/src/main.exe "evaluation/before/$f" _build/out.wasm
+  time _build/default/src/main_timed.exe "evaluation/before/$f" _build/out.wasm
   cmp _build/out.wasm "evaluation/after/$f"
 done
 ```
