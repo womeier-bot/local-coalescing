@@ -389,9 +389,13 @@ Fixpoint sort_by_def (intervals : list (localidx * nat * nat)) :
   | x :: rest => insert_by_def x (sort_by_def rest)
   end.
 
-Definition slot_used_by_active (slot : N) (active : list (N * nat)) :
-  bool :=
-  List.existsb (fun '(s, _) => N.eqb slot s) active.
+(* Index the live slots once per search, rather than scanning the active
+   list again for each rejected candidate. *)
+Fixpoint active_slots (active : list (N * nat)) : M.t unit :=
+  match active with
+  | [] => M.empty unit
+  | (s, _) :: rest => M.add s tt (active_slots rest)
+  end.
 
 (* The declared value type of slot i.  Slots [0, param_count) are the
    parameters and [param_count, n) the declared locals, so the vector is
@@ -420,22 +424,21 @@ Definition slot_type_ok (tys : list value_type) (t : value_type) (slot : N) :
    exhausted search degrades to "do not coalesce this local" rather than to a
    wrong or out-of-range slot. *)
 Fixpoint find_free_slot_aux (tys : list value_type) (t : value_type)
-  (active : list (N * nat)) (fallback : N)
-  (remaining : nat) (slot : nat) : N :=
+  (used : M.t unit) (fallback : N)
+  (remaining : nat) (slot : N) : N :=
   match remaining with
   | O   => fallback
   | S r =>
-    if slot_used_by_active (N.of_nat slot) active
-       || negb (slot_type_ok tys t (N.of_nat slot)) then
-      find_free_slot_aux tys t active fallback r (S slot)
-    else N.of_nat slot
+    if M.mem slot used || negb (slot_type_ok tys t slot) then
+      find_free_slot_aux tys t used fallback r (N.succ slot)
+    else slot
   end.
 
 Definition find_free_slot (tys : list value_type) (param_count n : N)
   (idx : localidx) (active : list (N * nat)) : N :=
   match lookup_N tys idx with
-  | Some t => find_free_slot_aux tys t active idx
-                (N.to_nat (n - param_count)%N) (N.to_nat param_count)
+  | Some t => find_free_slot_aux tys t (active_slots active) idx
+                (N.to_nat (n - param_count)%N) param_count
   | None   => idx          (* unknown type: leave the local alone *)
   end.
 
