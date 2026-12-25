@@ -117,7 +117,7 @@ WasmCert `5e6df8d`). All 13 outputs matched
 The CLI scales the minor heap up to 16 Mi words
 (128 MiB on this machine) to reduce stack scans during parsing. An explicit
 `OCAMLRUNPARAM=s=...` overrides this tradeoff. To reproduce with the dependencies
-pinned in `flake.nix`, run [`bash evaluation/time_optimizer.sh`](evaluation/time_optimizer.sh).
+pinned in `flake.nix`, run [`bash evaluation/performance_evaluation.sh`](evaluation/performance_evaluation.sh).
 
 
 ### References
