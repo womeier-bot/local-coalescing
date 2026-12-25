@@ -1971,29 +1971,41 @@ Definition sim_cfg_store (phi : local_map) (K : N -> Prop)
   hs = hs_o /\ store_rel s s_o /\ rel_es phi K es es_o
   /\ frames_agree phi (live_ext es K) f f_o.
 
+(* Lift either orientation of a one-step simulation through finite runs. *)
+Lemma lift_simulation {A : Type} (step R : A -> A -> Prop) :
+  (forall x y, step x y -> forall u, R x u ->
+    exists v, step u v /\ R y v) ->
+  forall x y, Relation_Operators.clos_refl_trans A step x y ->
+  forall u, R x u ->
+    exists v, Relation_Operators.clos_refl_trans A step u v /\ R y v.
+Proof.
+  intros Hsim x y Hrun.
+  induction Hrun as [x y Hstep | x | x y z _ IHxy _ IHyz]; intros u Hu.
+  - destruct (Hsim x y Hstep u Hu) as [v [Huv Hv]].
+    exists v. split; [apply Relation_Operators.rt_step |]; assumption.
+  - exists u. split; [apply Relation_Operators.rt_refl | exact Hu].
+  - destruct (IHxy u Hu) as [v [Huv Hv]].
+    destruct (IHyz v Hv) as [w [Hvw Hw]].
+    exists w. split; [eapply Relation_Operators.rt_trans; eassumption | exact Hw].
+Qed.
+
 Theorem sim_trans_store : forall phi K,
   host_ok ->
   forall c c', reduce_trans c c' ->
     forall c_o, sim_cfg_store phi K c c_o ->
     exists c_o', reduce_trans c_o c_o' /\ sim_cfg_store phi K c' c_o'.
 Proof.
-  intros phi K Hhost c c' Hred.
-  induction Hred as [x y Hstep | x | x y z Hxy IHxy Hyz IHyz]; intros c_o Hsim.
-  - destruct x as [[[hs s] f] es]. destruct y as [[[hs' s'] f'] es'].
-    destruct c_o as [[[hs_o s_o] f_o] es_o].
-    destruct Hsim as [Hhs [Hst [Hrel Hfr]]]. subst hs_o.
-    simpl in Hstep.
-    destruct (sim_step_store _ _ _ _ _ _ _ _ Hstep Hhost s_o phi K f_o es_o
+  intros phi K Hhost.
+  apply (lift_simulation reduce_tuple (sim_cfg_store phi K)).
+  intros [[[hs s] f] es] [[[hs' s'] f'] es'] Hstep
+         [[[hs_o s_o] f_o] es_o] Hsim.
+  destruct Hsim as [Hhs [Hst [Hrel Hfr]]]. subst hs_o.
+  simpl in Hstep.
+  destruct (sim_step_store _ _ _ _ _ _ _ _ Hstep Hhost s_o phi K f_o es_o
                 Hst Hrel Hfr)
-      as [s_o' [f_o' [es_o' [Hstep_o [Hst' [Hrel' Hfr']]]]]].
-    exists (hs', s_o', f_o', es_o'). split.
-    + apply Relation_Operators.rt_step. simpl. exact Hstep_o.
-    + simpl. exact (conj eq_refl (conj Hst' (conj Hrel' Hfr'))).
-  - exists c_o. split; [apply Relation_Operators.rt_refl | exact Hsim].
-  - destruct (IHxy c_o Hsim) as [c_mid [Hfst Hsimmid]].
-    destruct (IHyz c_mid Hsimmid) as [c_o' [Hsnd Hsim']].
-    exists c_o'. split; [| exact Hsim'].
-    eapply Relation_Operators.rt_trans; [exact Hfst | exact Hsnd].
+    as [s_next [f_next [es_next [Hstep' Hsim']]]].
+  exists (hs', s_next, f_next, es_next). split; [exact Hstep' |].
+  split; [reflexivity | exact Hsim'].
 Qed.
 
 Theorem sim_trans_store_bwd : forall phi K,
@@ -2002,23 +2014,17 @@ Theorem sim_trans_store_bwd : forall phi K,
     forall c, sim_cfg_store phi K c c_o ->
     exists c', reduce_trans c c' /\ sim_cfg_store phi K c' c_o'.
 Proof.
-  intros phi K Hhost c_o c_o' Hred.
-  induction Hred as [x y Hstep | x | x y z Hxy IHxy Hyz IHyz]; intros c Hsim.
-  - destruct x as [[[hs s_o] f_o] es_o]. destruct y as [[[hs' s_o'] f_o'] es_o'].
-    destruct c as [[[hs_1 s] f] es].
-    destruct Hsim as [Hhs [Hst [Hrel Hfr]]]. subst hs_1.
-    simpl in Hstep.
-    destruct (sim_step_store_bwd _ _ _ _ _ _ _ _ Hstep Hhost s phi K f es
+  intros phi K Hhost.
+  apply (lift_simulation reduce_tuple (fun co c => sim_cfg_store phi K c co)).
+  intros [[[hs s_o] f_o] es_o] [[[hs' s_o'] f_o'] es_o'] Hstep
+         [[[hs_1 s] f] es] Hsim.
+  destruct Hsim as [Hhs [Hst [Hrel Hfr]]]. subst hs_1.
+  simpl in Hstep.
+  destruct (sim_step_store_bwd _ _ _ _ _ _ _ _ Hstep Hhost s phi K f es
                 Hst Hrel Hfr)
-      as [s' [f' [es' [Hstep_s [Hst' [Hrel' Hfr']]]]]].
-    exists (hs', s', f', es'). split.
-    + apply Relation_Operators.rt_step. simpl. exact Hstep_s.
-    + simpl. exact (conj eq_refl (conj Hst' (conj Hrel' Hfr'))).
-  - exists c. split; [apply Relation_Operators.rt_refl | exact Hsim].
-  - destruct (IHxy c Hsim) as [c_mid [Hfst Hsimmid]].
-    destruct (IHyz c_mid Hsimmid) as [c' [Hsnd Hsim']].
-    exists c'. split; [| exact Hsim'].
-    eapply Relation_Operators.rt_trans; [exact Hfst | exact Hsnd].
+    as [s_next [f_next [es_next [Hstep' Hsim']]]].
+  exists (hs', s_next, f_next, es_next). split; [exact Hstep' |].
+  split; [reflexivity | exact Hsim'].
 Qed.
 
 (* ── 5. Terminal transfer ─────────────────────────────────────────
