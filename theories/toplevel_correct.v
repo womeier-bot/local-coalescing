@@ -2041,8 +2041,8 @@ Proof.
 Qed.
 
 (* ── 6. Frames with no locals ─────────────────────────────────────
-   [call_equiv] runs both sides from the *same* frame and requires both
-   to finish in that same frame.  The instantiation frame has no
+   [behavior] requires a call to finish in its initial frame.
+   Here both runs start in the same instantiation frame. It has no
    locals, and no rule changes the length of [f_locs] or the instance,
    so an empty frame stays empty and the two runs' final frames are
    literally equal.  Only r_local_set touches f_locs at all, and it
@@ -2098,7 +2098,7 @@ Qed.
    (values and [AI_invoke] are fixed points of [rel_e]), the empty
    frame agrees with itself, the simulation runs, terminal transfer
    turns the related result into an equal one, and [store_rel] gives
-   the [store_visible_eq] the specification asks for. *)
+   the [store_visible_eq] required by [call_equiv_iff]. *)
 
 Lemma rel_es_invoke_args : forall phi K vs a,
   rel_es phi K (v_to_e_list vs ++ [AI_invoke a]) (v_to_e_list vs ++ [AI_invoke a]).
@@ -2114,7 +2114,8 @@ Lemma call_equiv_from_store_rel : forall s s_opt f,
   f_locs f = [] ->
   call_equiv s s_opt f f.
 Proof.
-  intros s s_opt f Hhost Hrel Hnil a vs hs hs' res Hterm.
+  intros s s_opt f Hhost Hrel Hnil. apply call_equiv_iff.
+  intros a vs hs hs' res Hterm.
   assert (Hsim0 : sim_cfg_store empty (fun _ => False)
                     (hs, s, f, v_to_e_list vs ++ [AI_invoke a])
                     (hs, s_opt, f, v_to_e_list vs ++ [AI_invoke a])).
@@ -2146,11 +2147,7 @@ Qed.
    the same store and the same frame. *)
 Lemma call_equiv_refl : forall s f, call_equiv s s f f.
 Proof.
-  intros s f a vs hs hs' res Hterm. split.
-  - intros s' Hred. exists s'. split; [exact Hred |].
-    repeat split; reflexivity.
-  - intros s_opt' Hred. exists s_opt'. split; [exact Hred |].
-    repeat split; reflexivity.
+  intros s f a vs hs hs' res obs. reflexivity.
 Qed.
 
 (* ── 8. The assembly ──────────────────────────────────────────────
