@@ -41,6 +41,7 @@ let phase name f =
 
 let () =
   let input = read_file Sys.argv.(1) in
+  Parser_gc.tune (String.length input);
   let cl = char_list_of_string input in
   let m = phase "parse" (fun () ->
     match Pipeline.run_parse_module_str cl with
