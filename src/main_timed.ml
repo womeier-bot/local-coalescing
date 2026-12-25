@@ -34,13 +34,15 @@ let mem () =
 let phase name f =
   let t = Unix.gettimeofday () in
   let r = f () in
+  let elapsed = Unix.gettimeofday () -. t in
   let (cur, peak) = mem () in
-  Printf.printf "  %-10s %7.2fs   rss %6.2f GB   peak %6.2f GB\n%!"
-    name (Unix.gettimeofday () -. t) cur peak;
+  Printf.printf "  %-10s %10.6fs   rss %6.2f GB   peak %6.2f GB\n%!"
+    name elapsed cur peak;
   r
 
 let () =
   let input = read_file Sys.argv.(1) in
+  Parser_gc.tune (String.length input);
   let cl = char_list_of_string input in
   let m = phase "parse" (fun () ->
     match Pipeline.run_parse_module_str cl with

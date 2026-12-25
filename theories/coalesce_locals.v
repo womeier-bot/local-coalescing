@@ -1,5 +1,5 @@
 From Wasm Require Import datatypes datatypes_properties opsem.
-From Stdlib Require Import FMapAVL OrderedTypeEx List.
+From Stdlib Require Import FMapAVL FSetPositive OrderedTypeEx List.
 
 Import Bool ssreflect BinNat ListNotations.
 
@@ -389,9 +389,17 @@ Fixpoint sort_by_def (intervals : list (localidx * nat * nat)) :
   | x :: rest => insert_by_def x (sort_by_def rest)
   end.
 
-Definition slot_used_by_active (slot : N) (active : list (N * nat)) :
-  bool :=
-  List.existsb (fun '(s, _) => N.eqb slot s) active.
+(* Index the live slots once per search, rather than scanning the active
+   list again for each rejected candidate. A bit trie avoids rebalancing
+   and whole-key comparisons. Shift by one since zero is a valid slot. *)
+Fixpoint active_slots (active : list (N * nat)) : PositiveSet.t :=
+  match active with
+  | [] => PositiveSet.empty
+  | (s, _) :: rest => PositiveSet.add (N.succ_pos s) (active_slots rest)
+  end.
+
+Definition slot_used (s : N) (used : PositiveSet.t) :=
+  PositiveSet.mem (N.succ_pos s) used.
 
 (* The declared value type of slot i.  Slots [0, param_count) are the
    parameters and [param_count, n) the declared locals, so the vector is
@@ -420,22 +428,21 @@ Definition slot_type_ok (tys : list value_type) (t : value_type) (slot : N) :
    exhausted search degrades to "do not coalesce this local" rather than to a
    wrong or out-of-range slot. *)
 Fixpoint find_free_slot_aux (tys : list value_type) (t : value_type)
-  (active : list (N * nat)) (fallback : N)
-  (remaining : nat) (slot : nat) : N :=
+  (used : PositiveSet.t) (fallback : N)
+  (remaining : nat) (slot : N) : N :=
   match remaining with
   | O   => fallback
   | S r =>
-    if slot_used_by_active (N.of_nat slot) active
-       || negb (slot_type_ok tys t (N.of_nat slot)) then
-      find_free_slot_aux tys t active fallback r (S slot)
-    else N.of_nat slot
+    if slot_used slot used || negb (slot_type_ok tys t slot) then
+      find_free_slot_aux tys t used fallback r (N.succ slot)
+    else slot
   end.
 
 Definition find_free_slot (tys : list value_type) (param_count n : N)
   (idx : localidx) (active : list (N * nat)) : N :=
   match lookup_N tys idx with
-  | Some t => find_free_slot_aux tys t active idx
-                (N.to_nat (n - param_count)%N) (N.to_nat param_count)
+  | Some t => find_free_slot_aux tys t (active_slots active) idx
+                (N.to_nat (n - param_count)%N) param_count
   | None   => idx          (* unknown type: leave the local alone *)
   end.
 

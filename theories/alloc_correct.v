@@ -24,31 +24,33 @@
 *)
 
 From Wasm Require Import datatypes datatypes_properties opsem.
-From Stdlib Require Import List Lia NArith FMapFacts Permutation.
+From Stdlib Require Import List Lia NArith FMapFacts FSetPositive Permutation.
 From Wasmopt Require Import coalesce_locals coalesce_locals_correct toplevel_spec.
 
 Import Bool BinNat ListNotations.
 
 (* ── 1. find_free_slot returns a free, in-range slot ──────────────── *)
 
+Module MF := FMapFacts.Facts M.
+
 Lemma slot_used_spec : forall s active,
-  slot_used_by_active s active = true <-> In s (List.map fst active).
+  slot_used s (active_slots active) = true <-> In s (List.map fst active).
 Proof.
-  intros s active. unfold slot_used_by_active. split.
-  - intros H. apply existsb_exists in H. destruct H as [[s' e] [Hin Heq]].
-    apply N.eqb_eq in Heq. subst s'.
-    exact (in_map fst active (s, e) Hin).
-  - intros H. apply in_map_iff in H. destruct H as [[s' e] [Heq Hin]].
-    simpl in Heq. subst s'.
-    apply existsb_exists. exists (s, e). split; [exact Hin | apply N.eqb_refl].
+  intros s active. change (PositiveSet.In (N.succ_pos s) (active_slots active)
+                            <-> In s (List.map fst active)).
+  induction active as [|[k e] rest IH]; cbn [active_slots List.map In fst].
+  - split; [apply PositiveSet.empty_1 | contradiction].
+  - rewrite PositiveSet.add_spec, IH. enough (N.succ_pos k = N.succ_pos s -> k = s)
+      by (split; intros [E|E]; auto; subst; auto).
+    intro E. apply (f_equal Pos.pred_N) in E. now rewrite !N.pos_pred_succ in E.
 Qed.
 
 Lemma slot_unused_spec : forall s active,
-  slot_used_by_active s active = false <-> ~ In s (List.map fst active).
+  slot_used s (active_slots active) = false <-> ~ In s (List.map fst active).
 Proof.
   intros s active. split.
   - intros H Hin. apply slot_used_spec in Hin. rewrite H in Hin. discriminate.
-  - intros H. destruct (slot_used_by_active s active) eqn:E; [| reflexivity].
+  - intros H. destruct (slot_used s (active_slots active)) eqn:E; [| reflexivity].
     exfalso. apply H. apply slot_used_spec. exact E.
 Qed.
 
@@ -65,8 +67,8 @@ Lemma find_free_slot_aux_free : forall tys t active fb rem slot skipped,
   (forall s, In s skipped -> exists k, s = N.of_nat k /\ k < slot) ->
   length active < rem + length skipped ->
   exists k, slot <= k < slot + rem
-         /\ find_free_slot_aux tys t active fb rem slot = N.of_nat k
-         /\ slot_used_by_active (N.of_nat k) active = false.
+         /\ find_free_slot_aux tys t (active_slots active) fb rem (N.of_nat slot) = N.of_nat k
+         /\ slot_used (N.of_nat k) (active_slots active) = false.
 Proof.
   intros tys t active fb rem.
   induction rem as [|r IH]; intros slot skipped Hty Hnd Hsub Hbelow Hcard.
@@ -75,8 +77,8 @@ Proof.
       by (apply NoDup_incl_length; [exact Hnd | exact Hsub]).
     rewrite length_map in Hle. simpl in Hcard. lia.
   - cbn [find_free_slot_aux].
-    destruct (slot_used_by_active (N.of_nat slot) active) eqn:Hused.
-    + cbn [orb].
+    destruct (slot_used (N.of_nat slot) (active_slots active)) eqn:Hused.
+    + cbn [orb]. rewrite <- Nat2N.inj_succ.
       destruct (IH (S slot) (N.of_nat slot :: skipped))
         as [k [Hk [Heq Hfree]]].
       * intros k Hk. apply Hty. lia.
@@ -119,7 +121,7 @@ Lemma find_free_slot_free : forall tys pc n idx active t,
   tys_uniform tys pc n t ->
   length active < N.to_nat n - N.to_nat pc ->
   let s := find_free_slot tys pc n idx active in
-  (pc <= s)%N /\ (s < n)%N /\ slot_used_by_active s active = false.
+  (pc <= s)%N /\ (s < n)%N /\ slot_used s (active_slots active) = false.
 Proof.
   intros tys pc n idx active t Ht Huni Hcard. cbn zeta.
   unfold find_free_slot. rewrite Ht.
@@ -133,14 +135,13 @@ Proof.
   - intros s [].
   - intros s [].
   - simpl. rewrite N2Nat.inj_sub. lia.
-  - rewrite Heq. rewrite N2Nat.inj_sub in Hk.
+  - rewrite N2Nat.id in Heq. rewrite Heq. rewrite N2Nat.inj_sub in Hk.
     destruct (slot_range pc n k) as [Hlo Hhi]; [ lia | lia |].
     split; [exact Hlo | split; [exact Hhi | exact Hfree]].
 Qed.
 
 (* ── 2. the linear scan gives overlapping intervals distinct slots ── *)
 
-Module MF := FMapFacts.Facts M.
 
 Definition iv_local (x : localidx * nat * nat) : N := let '(i, _, _) := x in i.
 Definition iv_start (x : localidx * nat * nat) : nat := let '(_, s, _) := x in s.

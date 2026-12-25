@@ -54,6 +54,7 @@ let () =
     exit 1
   end;
   let input = read_file Sys.argv.(1) in
+  Parser_gc.tune (String.length input);
   match Pipeline.parse_optimize_print (char_list_of_string input) with
   | None ->
     Printf.eprintf "Parse error\n";

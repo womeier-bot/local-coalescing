@@ -9,4 +9,4 @@
  (package rocq-wasm-opt-cert)
  (flags :standard -w -a)
  (libraries unix)
- (modules main main_timed pipeline))
+ (modules main main_timed parser_gc pipeline))
