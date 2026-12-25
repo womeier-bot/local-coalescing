@@ -90,6 +90,49 @@ Debian Linux, Node 24.19, wasm-opt (binaryen) 132.
 
 ![Run time of each benchmark's main, unoptimized against wasm-opt -O2, wasm-opt --coalesce-locals, and this pass](./evaluation/figure.png)
 
+#### Time to optimize a module
+
+These are wall seconds for the optimizer CLI, including startup, file I/O,
+parsing, coalescing and printing. Each input ran in a fresh process, sequentially,
+on Linux (Intel Xeon 2.80 GHz, OCaml 4.14.2, Rocq 9.1.1, Parseque 0.3.2,
+WasmCert `5e6df8d`). The two slowest inputs ran again. All 15 outputs matched
+`evaluation/after` byte for byte.
+
+| Input | Seconds | Repeat |
+|---|---:|---:|
+| color | 8.245 | 7.944 |
+| sha_fast | 2.936 | 2.861 |
+| ack_3_9 | 0.011 | |
+| binom | 1.318 | |
+| demo1 | 0.182 | |
+| demo2 | 0.028 | |
+| even_10000 | 0.351 | |
+| list_sum | 0.032 | |
+| sm_gauss_N | 0.061 | |
+| sm_gauss_PrimInt | 0.045 | |
+| sm_gauss_nat | 0.237 | |
+| vs_easy | 1.086 | |
+| vs_hard | 1.115 | |
+
+The CLI raises the stack limit and scales the minor heap up to 16 Mi words
+(128 MiB on this machine) to reduce stack scans during parsing. An explicit
+`OCAMLRUNPARAM=s=...` overrides this tradeoff. To reproduce with the dependencies
+pinned in `flake.nix`, run from the project root in Bash:
+
+```bash
+set -e
+dune build src/main.exe
+unset OCAMLRUNPARAM CAMLRUNPARAM
+for c in color sha_fast ack_3_9 binom demo1 demo2 even_10000 list_sum \
+         sm_gauss_N sm_gauss_PrimInt sm_gauss_nat vs_easy vs_hard color sha_fast
+do
+  f=CertiRocq.Benchmarks.wasm.tests.$c.wasm
+  echo "$c"
+  time _build/default/src/main.exe "evaluation/before/$f" _build/out.wasm
+  cmp _build/out.wasm "evaluation/after/$f"
+done
+```
+
 
 ### References
 - WasmCert-Coq: <https://github.com/WasmCert/WasmCert-Coq>
