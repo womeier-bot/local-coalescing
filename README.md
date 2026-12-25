@@ -90,13 +90,10 @@ Debian Linux, Node 24.19, wasm-opt (binaryen) 132.
 
 ![Run time of each benchmark's main, unoptimized against wasm-opt -O2, wasm-opt --coalesce-locals, and this pass](./evaluation/figure.png)
 
-#### Time to optimize a module
+#### Optimization time
 
-Times are in seconds. Total wall time includes parsing and coalescing as well
-as startup, file I/O, conversion and printing. Each input ran in a fresh process, sequentially,
-on Linux (Intel Xeon 2.80 GHz, OCaml 4.14.2, Rocq 9.1.1, Parseque 0.3.2,
-WasmCert `5e6df8d`). All 13 outputs matched
-`evaluation/after` byte for byte.
+Times are in seconds. Each input ran in a fresh process, sequentially,
+on Linux (Intel Xeon 2.80 GHz, OCaml 4.14.2, Rocq 9.1.1, Parseque 0.3.2, WasmCert `5e6df8d`).
 
 | Input | Parsing | Coalescing | Total wall time |
 |---|---:|---:|---:|
@@ -113,11 +110,6 @@ WasmCert `5e6df8d`). All 13 outputs matched
 | sm_gauss_nat | 0.2 | <0.1 | 0.3 |
 | vs_easy | 1.0 | <0.1 | 1.1 |
 | vs_hard | 1.0 | <0.1 | 1.1 |
-
-The CLI scales the minor heap up to 16 Mi words
-(128 MiB on this machine) to reduce stack scans during parsing. An explicit
-`OCAMLRUNPARAM=s=...` overrides this tradeoff. To reproduce with the dependencies
-pinned in `flake.nix`, run [`bash evaluation/performance_evaluation.sh`](evaluation/performance_evaluation.sh).
 
 
 ### References
